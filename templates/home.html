@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>TopHandle — Pay-to-Rank X Username Leaderboard</title>
+  <meta name="description" content="Claim your X username on the live TopHandle leaderboard. Every dollar adds to your total. Pay to climb or overtake the rank above you." />
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="navbar">
+    <div class="container navbar-inner">
+      <div class="nav-left">
+        <a href="/" class="brand">
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+          </span>
+          <span>TopHandle</span>
+        </a>
+        <span id="realtime-pill" class="status-pill">
+          <span class="status-dot is-connecting"></span>
+          <span class="status-label">Syncing</span>
+        </span>
+      </div>
+
+      <div class="nav-right">
+        <form class="nav-search" data-handle-lookup>
+          <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <input type="text" placeholder="Find @handle" aria-label="Lookup X username" />
+        </form>
+        <a href="#claim" class="btn-primary btn-sm" id="nav-claim-btn">Claim your spot</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container page-main">
+    <section class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow">Public X username ledger</p>
+        <h1 class="hero-title">Pay to claim your rank on X</h1>
+        <p class="hero-sub">
+          Enter any X handle and pay $1 or more via PayPal. Every dollar adds to your handle's lifetime total—pay again to climb or overtake the rank above you.
+        </p>
+
+        <div class="hero-actions">
+          <a href="#claim" class="btn-primary" id="hero-claim-btn">
+            Claim your spot
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>
+          </a>
+
+          <form class="lookup-form" data-handle-lookup>
+            <div class="lookup-input-wrap">
+              <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+              <input type="text" placeholder="Check @username" aria-label="Check handle rank" />
+            </div>
+            <button type="submit" class="btn-icon" aria-label="Go to profile">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <div class="summary-grid">
+        <div class="stat-card">
+          <p class="stat-label">Current #1</p>
+          <p class="stat-value text-gold" id="stat-top-handle">{{ top_username }}</p>
+        </div>
+        <div class="stat-card">
+          <p class="stat-label">Ranked handles</p>
+          <p class="stat-value tabular" id="stat-ranked-count">{{ total_count }}</p>
+        </div>
+        <div class="stat-card stat-card-wide">
+          <p class="stat-label">Total ledger volume</p>
+          <p class="stat-value tabular" id="stat-total-volume">{{ total_pool_formatted }}</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="leaderboard-section">
+      <div class="section-head">
+        <div>
+          <h2 class="section-title" id="leaderboard-heading">Live Top 10</h2>
+          <p class="section-sub">Ordered by verified cumulative USD paid</p>
+        </div>
+        <button type="button" id="toggle-show-all" class="btn-secondary {% if total_count <= 10 %}hidden{% endif %}">
+          Show all ({{ total_count }})
+        </button>
+      </div>
+
+      <div id="leaderboard-root">
+        {% if total_count == 0 %}
+        <div class="empty-board">
+          <p class="empty-title">No handles on the board yet</p>
+          <p class="empty-sub">Be the first to claim #1 with a verified $1+ PayPal contribution.</p>
+          <a href="#claim" class="btn-primary btn-sm">Claim #1 spot</a>
+        </div>
+        {% else %}
+          {% if !top_three.is_empty() %}
+          <div class="podium-grid">
+            {% for entry in top_three %}
+            <div class="podium-card rank-tier-{{ entry.rank }}">
+              <div class="podium-top">
+                <div class="handle-row">
+                  <div class="avatar avatar-md ring-tier-{{ entry.rank }}">
+                    <img src="https://unavatar.io/twitter/{{ entry.username }}" alt="@{{ entry.username }} avatar" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';" />
+                    <span class="avatar-fallback" style="display:none">{{ entry.initials }}</span>
+                  </div>
+                  <div class="handle-meta">
+                    <a href="https://x.com/{{ entry.username }}" target="_blank" rel="noopener noreferrer" class="x-link">
+                      <span>@{{ entry.username }}</span>
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>
+                    </a>
+                    <a href="/u/{{ entry.username }}" class="profile-sublink">View profile</a>
+                  </div>
+                </div>
+                <span class="rank-badge badge-tier-{{ entry.rank }}">#{{ entry.rank }}</span>
+              </div>
+              <div class="podium-bottom">
+                <div>
+                  <p class="stat-label">Total paid</p>
+                  <p class="podium-amount tabular amount-tier-{{ entry.rank }}">{{ entry.total_formatted }}</p>
+                </div>
+                <button type="button" class="btn-secondary btn-xs" data-prefill-handle="{{ entry.username }}">
+                  Boost
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg>
+                </button>
+              </div>
+            </div>
+            {% endfor %}
+          </div>
+          {% endif %}
+
+          {% if !rest_top_ten.is_empty() %}
+          <div class="ledger-table">
+            <div class="ledger-head">
+              <span>Rank</span>
+              <span>Handle</span>
+              <span class="text-right">Total paid</span>
+              <span class="text-right hide-mobile">Profile</span>
+            </div>
+            <div class="ledger-body">
+              {% for entry in rest_top_ten %}
+              <div class="ledger-row">
+                <div><span class="rank-badge badge-default">#{{ entry.rank }}</span></div>
+                <div class="handle-row">
+                  <div class="avatar avatar-sm">
+                    <img src="https://unavatar.io/twitter/{{ entry.username }}" alt="@{{ entry.username }} avatar" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';" />
+                    <span class="avatar-fallback" style="display:none">{{ entry.initials }}</span>
+                  </div>
+                  <div class="handle-meta">
+                    <a href="https://x.com/{{ entry.username }}" target="_blank" rel="noopener noreferrer" class="x-link text-sm">
+                      <span>@{{ entry.username }}</span>
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>
+                    </a>
+                    <a href="/u/{{ entry.username }}" class="profile-sublink mobile-only">Profile</a>
+                  </div>
+                </div>
+                <div class="ledger-amount tabular">{{ entry.total_formatted }}</div>
+                <div class="text-right hide-mobile">
+                  <a href="/u/{{ entry.username }}" class="btn-secondary btn-xs">
+                    Climb
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg>
+                  </a>
+                </div>
+              </div>
+              {% endfor %}
+            </div>
+          </div>
+          {% endif %}
+        {% endif %}
+      </div>
+    </section>
+
+    <section id="claim" class="claim-section">
+      <div class="claim-grid">
+        <div class="claim-info">
+          <h2 class="claim-title">Claim or boost a handle</h2>
+          <p class="claim-desc">
+            Payments are cumulative. Entering an existing X username adds the new payment to their standing immediately after PayPal capture verification.
+          </p>
+          <dl class="spec-list">
+            <div class="spec-row">
+              <dt>Minimum entry</dt>
+              <dd class="mono tabular">$1.00 USD</dd>
+            </div>
+            <div class="spec-row">
+              <dt>Payment rail</dt>
+              <dd>PayPal Checkout (USD)</dd>
+            </div>
+            <div class="spec-row">
+              <dt>Tie-breaker</dt>
+              <dd>Earlier claimant holds rank</dd>
+            </div>
+          </dl>
+        </div>
+
+        <div class="pay-card" id="pay-form" data-lock-username="false">
+          <div class="field-group">
+            <div class="field-head">
+              <label for="x-username-input">X username</label>
+              <span class="mono muted" id="username-preview-handle"></span>
+            </div>
+            <div class="username-row">
+              <div class="avatar avatar-sm hidden" id="username-preview-avatar">
+                <img src="" alt="" />
+                <span class="avatar-fallback" style="display:none"></span>
+              </div>
+              <div class="input-with-prefix">
+                <span class="input-prefix">@</span>
+                <input id="x-username-input" type="text" inputmode="text" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="16" placeholder="elonmusk" />
+              </div>
+            </div>
+            <p class="field-error hidden" id="username-error"></p>
+          </div>
+
+          <div class="field-group">
+            <div class="field-head">
+              <label for="usd-amount-input">Amount (USD, min $1)</label>
+            </div>
+            <div class="preset-row">
+              <button type="button" class="preset-btn" data-preset="1">$1</button>
+              <button type="button" class="preset-btn is-active" data-preset="5">$5</button>
+              <button type="button" class="preset-btn" data-preset="10">$10</button>
+              <button type="button" class="preset-btn" data-preset="25">$25</button>
+              <button type="button" class="preset-btn" data-preset="100">$100</button>
+            </div>
+            <div class="input-with-prefix">
+              <span class="input-prefix">$</span>
+              <input id="usd-amount-input" type="text" inputmode="decimal" value="5" placeholder="5.00" />
+              <span class="input-suffix">USD</span>
+            </div>
+            <p class="field-error hidden" id="amount-error"></p>
+          </div>
+
+          <div class="projection-box hidden" id="projection-box">
+            <span id="projection-current"></span>
+            <span class="mono tabular" id="projection-next"></span>
+          </div>
+
+          <div class="alert alert-error hidden" id="pay-error"></div>
+          <div class="alert alert-success hidden" id="pay-success"></div>
+
+          <div id="paypal-container">
+            {% if paypal_client_id.is_empty() %}
+            <div class="setup-notice">
+              Add <code>PAYPAL_CLIENT_ID</code> to <code>.env</code> or <code>.env.local</code> to enable PayPal Checkout.
+            </div>
+            {% else %}
+            <div id="paypal-button-mount"></div>
+            {% endif %}
+          </div>
+
+          <p class="secure-note">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            Amounts are verified server-side via PayPal Orders API v2
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
+
+  <script id="initial-users" type="application/json">{{ initial_users_json|safe }}</script>
+  <script id="app-config" type="application/json">{"page":"home","supabaseUrl":"{{ supabase_url }}","supabaseAnonKey":"{{ supabase_anon_key }}","paypalClientId":"{{ paypal_client_id }}"}</script>
+  <script type="module" src="/static/app.js"></script>
+</body>
+</html>
